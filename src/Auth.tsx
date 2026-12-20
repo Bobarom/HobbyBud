@@ -23,7 +23,11 @@ export default function Auth() {
 
     try {
       if (signup) {
-        const { data, error: failure } = await supabase.auth.signUp({ email, password })
+        const { data, error: failure } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href },
+        })
         if (failure) throw failure
         if (!data.session) {
           setNotice('Изпратихме ти линк за потвърждение. Отвори имейла си, за да завършиш регистрацията.')
