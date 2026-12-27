@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowDownRight, ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { ArrowDownRight, ArrowRight } from 'lucide-react'
+import PasswordFields, { newPasswordError } from './PasswordFields'
 import { appUrl, errorMessage, recoveryUrl, supabase } from './supabase'
 import { Brand, Notice } from './ui'
 
@@ -37,7 +38,6 @@ export default function Auth({ initialView = 'signup', expired, onBack, onPasswo
 }) {
   const [view, setView] = useState(initialView)
   const [email, setEmail] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(expired ? 'Линкът е невалиден или е изтекъл. Поискай нов.' : '')
   const [notice, setNotice] = useState('')
@@ -45,7 +45,6 @@ export default function Auth({ initialView = 'signup', expired, onBack, onPasswo
 
   function navigate(next: AuthView) {
     setView(next)
-    setShowPassword(false)
     setError('')
     setNotice('')
     if (next === 'login') onBack?.()
@@ -67,8 +66,9 @@ export default function Auth({ initialView = 'signup', expired, onBack, onPasswo
         if (failure) throw failure
         setNotice('Ако има профил с този имейл, ще получиш линк за смяна на паролата.')
       } else if (view === 'reset') {
-        if (password !== values.get('repeatPassword')) {
-          setError('Паролите не съвпадат.')
+        const validation = newPasswordError(values)
+        if (validation) {
+          setError(validation)
           return
         }
         const { error: failure } = await supabase.auth.updateUser({ password })
@@ -127,28 +127,7 @@ export default function Auth({ initialView = 'signup', expired, onBack, onPasswo
                   value={email} onChange={(event) => setEmail(event.target.value)} required disabled={busy} />
               </label>
             )}
-            {view !== 'forgot' && (
-              <label>
-                {view === 'reset' ? 'Нова парола' : 'Парола'}
-                <span className="password-field">
-                  <input name="password" type={showPassword ? 'text' : 'password'}
-                    autoComplete={view === 'login' ? 'current-password' : 'new-password'}
-                    minLength={view === 'login' ? undefined : 8} required disabled={busy}
-                    placeholder={view === 'login' ? 'Твоята парола' : 'Поне 8 символа'} />
-                  <button type="button" className="icon-button" aria-label="Покажи паролата"
-                    aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>
-                    {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
-                  </button>
-                </span>
-              </label>
-            )}
-            {view === 'reset' && (
-              <label>
-                Повтори новата парола
-                <input name="repeatPassword" type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password" minLength={8} required disabled={busy} />
-              </label>
-            )}
+            {view !== 'forgot' && <PasswordFields mode={view} busy={busy} />}
             {view === 'login' && (
               <button type="button" className="forgot-link" disabled={busy} onClick={() => navigate('forgot')}>
                 Забравена парола?

@@ -32,6 +32,8 @@ export function errorMessage(error: unknown, fallback: string) {
     case 'email_not_confirmed': return 'Потвърди имейла си, преди да влезеш.'
     case 'weak_password': return 'Избери по-силна парола и опитай отново.'
     case 'same_password': return 'Избери парола, различна от досегашната.'
+    case 'current_password_invalid': return 'Текущата парола е грешна.'
+    case 'current_password_required': return 'Въведи текущата си парола.'
     case 'user_already_exists': return 'Вече има профил с този имейл.'
     case 'over_email_send_rate_limit':
     case 'over_request_rate_limit': return 'Изчакай малко и опитай отново.'

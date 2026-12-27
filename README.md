@@ -34,6 +34,8 @@ npm run dev
 
 За тест на възстановяването избери **Вход → Забравена парола?**, въведи имейла на регистриран потребител и отвори линка от писмото. Локално намери писмото в Mailpit на адреса от `supabase status`. Хостваният Supabase изисква [Custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) за изпращане до адреси извън екипа.
 
+За смяна на паролата след вход отвори **Моят профил → Смяна на парола**. В хоствания Supabase включи **Require current password when changing password** в настройките на имейл доставчика. Локалният Supabase използва `auth.email.require_current_password = true`. [Проверка на текущата парола](https://supabase.com/docs/guides/auth/password-security)
+
 ## Проверки
 
 ```sh
