@@ -26,11 +26,13 @@ npm run dev
 
 За хостван Supabase проект приложи началната [SQL миграция](supabase/migrations/20261220090000_hobbybud.sql) чрез [Supabase CLI](https://supabase.com/docs/guides/deployment/database-migrations) и попълни публичните настройки на проекта във Vite.
 
-При потвърждение по имейл HobbyBud подава адреса на средата, от която е започнала регистрацията:
+При възстановяване на парола и при включено потвърждение на регистрацията HobbyBud подава адреса на текущата среда:
 
 - В **Supabase → Authentication → URL Configuration** задай публичния production адрес на HobbyBud като **Site URL**. Това е резервният адрес, когато заявката няма разрешен адрес за връщане.
-- В **Redirect URLs** добави точния начален адрес на всяка среда, която ползва този Supabase проект, с наклонена черта накрая (например `https://<preview>.netlify.app/`). За собствен локален Supabase разрешените адреси са в `supabase/config.toml`.
+- В **Redirect URLs** добави началния адрес на всяка среда, която ползва този Supabase проект, и адреса за възстановяване с `?reset-password` (например `https://<preview>.netlify.app/?reset-password`). За собствен локален Supabase разрешените адреси са в `supabase/config.toml`.
 - Ако ползваш персонализиран шаблон за потвърждение, използвай `{{ .ConfirmationURL }}` за връзката. [Документация за пренасочване](https://supabase.com/docs/guides/auth/redirect-urls)
+
+За тест на възстановяването избери **Вход → Забравена парола?**, въведи имейла на регистриран потребител и отвори линка от писмото. Локално намери писмото в Mailpit на адреса от `supabase status`. Хостваният Supabase изисква [Custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) за изпращане до адреси извън екипа.
 
 ## Проверки
 

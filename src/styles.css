@@ -92,6 +92,16 @@ h2, h3 { line-height: 1.3; letter-spacing: -.02em; }
 .auth-intro, .page-heading p { color: var(--muted); line-height: 1.65; }
 .auth-intro { margin: 22px 0 30px; max-width: 39ch; }
 .auth-submit { width: 100%; justify-content: space-between; padding-inline: 18px; min-height: 50px; }
+.forgot-link {
+  justify-self: end;
+  background: transparent;
+  color: var(--green);
+  border: 0;
+  padding: 5px 0;
+  font-size: .88rem;
+  font-weight: 750;
+}
+.forgot-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .auth-visual {
   position: relative;
   min-height: 560px;

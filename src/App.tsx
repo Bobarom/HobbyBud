@@ -8,7 +8,7 @@ import type { CommunityData } from './data'
 import type { ProfileInput } from './database'
 import ProfileForm from './ProfileForm'
 import type { ProfileData } from './ProfileForm'
-import { errorMessage, supabase } from './supabase'
+import { appUrl, errorMessage, recoveryCallback, recoveryLink, supabase } from './supabase'
 import type { Client } from './supabase'
 import { Avatar, Brand, Notice } from './ui'
 
@@ -22,26 +22,70 @@ const navigation = [
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(!supabase)
+  const [recovery, setRecovery] = useState<'pending' | 'reset' | 'expired' | null>(recoveryLink && supabase ? 'pending' : null)
+  const [passwordChanged, setPasswordChanged] = useState(false)
 
   useEffect(() => {
     if (!supabase) return
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, current) => {
+    let active = true
+    let awaitingRecovery = recoveryLink
+    const { auth } = supabase
+    const { data: { subscription } } = auth.onAuthStateChange((event, current) => {
       setSession(current)
       setReady(true)
+
+      if (event === 'PASSWORD_RECOVERY' && current) {
+        awaitingRecovery = false
+        // Keep the form on reload, bound to the account that opened the recovery link.
+        window.history.replaceState({ recoveryUser: current.user.id }, '', appUrl)
+        setRecovery('reset')
+      } else if (awaitingRecovery) {
+        return
+      } else if (current && window.history.state?.recoveryUser === current.user.id) {
+        setRecovery('reset')
+      } else if (event === 'SIGNED_OUT' || event === 'SIGNED_IN') {
+        if (window.history.state?.recoveryUser) window.history.replaceState(null, '', appUrl)
+        setRecovery(null)
+        setPasswordChanged(false)
+      }
     })
 
-    return () => subscription.unsubscribe()
+    // INITIAL_SESSION can arrive before PASSWORD_RECOVERY, or contain an older login
+    // when an invalid link fails. Only the recovery event can start a new reset.
+    if (recoveryLink) {
+      void auth.initialize().then(({ error }) => {
+        if (active && (error || !recoveryCallback)) {
+          awaitingRecovery = false
+          window.history.replaceState(null, '', appUrl)
+          setRecovery('expired')
+        }
+      })
+    }
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
   }, [])
 
-  if (!ready) return <main className="state-page"><Brand /><Notice>Зареждане…</Notice></main>
+  if (!ready || recovery === 'pending') return <main className="state-page"><Brand /><Notice>Зареждане…</Notice></main>
+  if (recovery === 'expired') return <Auth initialView="forgot" expired onBack={() => setRecovery(null)} />
+  if (recovery === 'reset' && session) {
+    return <Auth key="reset" initialView="reset" onPasswordChanged={() => {
+      window.history.replaceState(null, '', appUrl)
+      setRecovery(null)
+      setPasswordChanged(true)
+    }} />
+  }
   if (!session || !supabase) return <Auth />
 
-  return <Workspace client={supabase} key={session.user.id} userId={session.user.id} />
+  return <Workspace client={supabase} key={session.user.id} userId={session.user.id} passwordChanged={passwordChanged} />
 }
 
-function Workspace({ client, userId }: {
+function Workspace({ client, userId, passwordChanged }: {
   client: Client
   userId: string
+  passwordChanged: boolean
 }) {
   const [profile, setProfile] = useState<ProfileData | null>(null)
   const [profileError, setProfileError] = useState('')
@@ -52,7 +96,7 @@ function Workspace({ client, userId }: {
   const [view, setView] = useState<View>('discover')
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(passwordChanged ? 'Паролата е променена.' : '')
   const hasProfile = Boolean(profile?.profile)
 
   useEffect(() => {
