@@ -1,46 +1,108 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowDownRight, ArrowRight, Eye, EyeOff } from 'lucide-react'
-import { supabase, errorMessage } from './supabase'
+import { ArrowDownRight, ArrowRight } from 'lucide-react'
+import PasswordFields, { newPasswordError } from './PasswordFields'
+import { appUrl, errorMessage, recoveryUrl, supabase } from './supabase'
 import { Brand, Notice } from './ui'
 
-export default function Auth() {
-  const [signup, setSignup] = useState(true)
-  const [showPassword, setShowPassword] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+const prompts = {
+  signup: {
+    title: 'Намери твоята компания.',
+    intro: 'Създай профил и открий хора, с които да споделиш хобитата си или да научиш нещо ново.',
+    submit: 'Създай профил',
+  },
+  login: {
+    title: 'Добре дошъл отново.',
+    intro: 'Влез в HobbyBud, за да видиш предложенията и поканите си.',
+    submit: 'Влез',
+  },
+  forgot: {
+    title: 'Забравена парола?',
+    intro: 'Въведи имейла, с който си се регистрирал, за да получиш линк за нова парола.',
+    submit: 'Изпрати линк',
+  },
+  reset: {
+    title: 'Нова парола',
+    intro: 'Избери парола с поне 8 символа и я въведи още веднъж.',
+    submit: 'Запази паролата',
+  },
+}
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+type AuthView = keyof typeof prompts
+
+export default function Auth({ initialView = 'signup', expired, onBack, onPasswordChanged }: {
+  initialView?: AuthView
+  expired?: boolean
+  onBack?: () => void
+  onPasswordChanged?: () => void
+}) {
+  const [view, setView] = useState(initialView)
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(expired ? 'Линкът е невалиден или е изтекъл. Поискай нов.' : '')
+  const [notice, setNotice] = useState('')
+  const { title, intro, submit } = prompts[view]
+
+  function navigate(next: AuthView) {
+    setView(next)
+    setError('')
+    setNotice('')
+    if (next === 'login') onBack?.()
+  }
+
+  async function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!supabase || busy) return
     const values = new FormData(event.currentTarget)
-    const email = String(values.get('email')).trim()
-    const password = String(values.get('password'))
+    const password = String(values.get('password') ?? '')
+    const address = email.trim()
     setBusy(true)
     setError('')
     setNotice('')
 
     try {
-      if (signup) {
+      if (view === 'forgot') {
+        const { error: failure } = await supabase.auth.resetPasswordForEmail(address, { redirectTo: recoveryUrl })
+        if (failure) throw failure
+        setNotice('Ако има профил с този имейл, ще получиш линк за смяна на паролата.')
+      } else if (view === 'reset') {
+        const validation = newPasswordError(values)
+        if (validation) {
+          setError(validation)
+          return
+        }
+        const { error: failure } = await supabase.auth.updateUser({ password })
+        if (failure) throw failure
+        onPasswordChanged?.()
+      } else if (view === 'signup') {
         const { data, error: failure } = await supabase.auth.signUp({
-          email,
+          email: address,
           password,
-          options: { emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href },
+          options: { emailRedirectTo: appUrl },
         })
         if (failure) throw failure
         if (!data.session) {
           setNotice('Изпратихме ти линк за потвърждение. Отвори имейла си, за да завършиш регистрацията.')
         }
       } else {
-        const { error: failure } = await supabase.auth.signInWithPassword({ email, password })
+        const { error: failure } = await supabase.auth.signInWithPassword({ email: address, password })
         if (failure) throw failure
       }
     } catch (failure) {
-      setError(errorMessage(failure, 'Възникна проблем. Опитай отново.'))
+      setError(errorMessage(failure, view === 'forgot'
+        ? 'Линкът не можа да се изпрати. Опитай отново по-късно.'
+        : 'Възникна проблем. Опитай отново.'))
     } finally {
       setBusy(false)
     }
+  }
+
+  async function cancelReset() {
+    if (!supabase || busy) return
+    setBusy(true)
+    const { error: failure } = await supabase.auth.signOut({ scope: 'local' })
+    if (failure) setError('Изходът не беше успешен. Опитай отново.')
+    setBusy(false)
   }
 
   return (
@@ -48,40 +110,33 @@ export default function Auth() {
       <section className="auth-main">
         <header className="auth-header">
           <Brand />
-          <button type="button" className="button outline auth-toggle" disabled={busy} onClick={() => {
-            setSignup(!signup)
-            setError('')
-            setNotice('')
-          }}>
-            {signup ? 'Вход' : 'Регистрация'} <ArrowRight size={17} aria-hidden="true" />
+          <button type="button" className="button outline auth-toggle" disabled={busy}
+            onClick={() => view === 'reset' ? void cancelReset() : navigate(view === 'login' ? 'signup' : 'login')}>
+            {view === 'reset' ? 'Отказ' : view === 'login' ? 'Регистрация' : 'Вход'}
+            <ArrowRight size={17} aria-hidden="true" />
           </button>
         </header>
         <div className="auth-content">
-          <h1>{signup ? 'Намери твоята компания.' : 'Добре дошъл отново.'}</h1>
-          <p className="auth-intro">
-            {signup ? 'Създай профил и открий хора, с които да споделиш хобитата си или да научиш нещо ново.' : 'Влез в HobbyBud, за да видиш предложенията и поканите си.'}
-          </p>
-          <form onSubmit={submit} className="form-stack">
-            <label>
-              Имейл
-              <input name="email" type="email" autoComplete="email" placeholder="ime@example.com" required />
-            </label>
-            <label>
-              Парола
-              <span className="password-field">
-                <input name="password" type={showPassword ? 'text' : 'password'}
-                  autoComplete={signup ? 'new-password' : 'current-password'}
-                  minLength={signup ? 8 : undefined} required placeholder={signup ? 'Поне 8 символа' : 'Твоята парола'} />
-                <button type="button" className="icon-button" aria-label="Покажи паролата"
-                  aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>
-                  {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
-                </button>
-              </span>
-            </label>
+          <h1>{title}</h1>
+          <p className="auth-intro">{intro}</p>
+          <form key={view} onSubmit={submitForm} className="form-stack">
+            {view !== 'reset' && (
+              <label>
+                Имейл
+                <input name="email" type="email" autoComplete="email" placeholder="ime@example.com"
+                  value={email} onChange={(event) => setEmail(event.target.value)} required disabled={busy} />
+              </label>
+            )}
+            {view !== 'forgot' && <PasswordFields mode={view} busy={busy} />}
+            {view === 'login' && (
+              <button type="button" className="forgot-link" disabled={busy} onClick={() => navigate('forgot')}>
+                Забравена парола?
+              </button>
+            )}
             {error && <Notice error>{error}</Notice>}
             {notice && <Notice>{notice}</Notice>}
             <button type="submit" className="button primary auth-submit" disabled={busy || !supabase}>
-              {busy ? 'Изчакване…' : signup ? 'Създай профил' : 'Влез'} <ArrowRight size={19} aria-hidden="true" />
+              {busy ? 'Изчакване…' : submit} <ArrowRight size={19} aria-hidden="true" />
             </button>
             {!supabase && <Notice>За да активираш регистрацията, добави настройките на Supabase от README.</Notice>}
           </form>

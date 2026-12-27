@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowRight, Check, LockKeyhole } from 'lucide-react'
+import ChangePassword from './ChangePassword'
 import type { Contacts, Profile, ProfileInput, ProfileTopic, Topic } from './database'
 import { errorMessage } from './supabase'
 import { Notice } from './ui'
@@ -82,9 +83,12 @@ export default function ProfileForm({ data, onSave }: Props) {
 
   return (
     <>
-      <header className="page-heading">
-        <h1>{profile ? 'Моят профил' : 'Да се запознаем.'}</h1>
-        <p>Разкажи малко за себе си и избери заниманията, които те вълнуват.</p>
+      <header className="page-heading profile-heading">
+        <div>
+          <h1>{profile ? 'Моят профил' : 'Да се запознаем.'}</h1>
+          <p>Разкажи малко за себе си и избери заниманията, които те вълнуват.</p>
+        </div>
+        <ChangePassword />
       </header>
       <form className="profile-form" onSubmit={submit}>
         <section className="panel form-stack">
