@@ -27,6 +27,8 @@ npm run dev
 
 За хостван Supabase проект приложи началната [SQL миграция](supabase/migrations/20261220090000_hobbybud.sql) чрез [Supabase CLI](https://supabase.com/docs/guides/deployment/database-migrations) и попълни публичните настройки на проекта във Vite.
 
+**Важно за хостваните проекти:** Realtime гейтвеят отхвърля новия publishable ключ (`sb_publishable_...`) с 401 при WebSocket handshake-а, затова `VITE_SUPABASE_PUBLISHABLE_KEY` трябва да съдържа **legacy anon JWT**-то (започва с `eyJhbGci...`) от Supabase dashboard → API. Ключът е публичен по дизайн — RLS пази данните — и работи за REST, Auth и Realtime едновременно. Без него чатът зарежда съобщенията само при смяна на таб (focus refetch), а не наживо.
+
 При потвърждение по имейл HobbyBud подава адреса на средата, от която е започнала регистрацията:
 
 - В **Supabase → Authentication → URL Configuration** задай публичния production адрес на HobbyBud като **Site URL**. Това е резервният адрес, когато заявката няма разрешен адрес за връщане.
