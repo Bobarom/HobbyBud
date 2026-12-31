@@ -136,9 +136,12 @@ export default function Chat({ client, userId, conversations }: {
     const connections = connectionKey.split(',')
     const channels = connections.map((connectionId) => {
       const channel = client.channel('chat:' + connectionId, { config: { private: true } })
-      channel.on('broadcast', { event: 'message' }, (payload: unknown) => {
-        const event = payload as Partial<ChatEvent>
-        const message = event.type === 'message' ? event.message : undefined
+      channel.on('broadcast', { event: 'message' }, (raw: unknown) => {
+        // realtime-js 2.120+ (protocol vsn 2.0.0) доставя обвивката
+        // { type: 'broadcast', event, payload } — истинското съдържание е в payload.
+        const envelope = raw as { type?: string; payload?: unknown } | undefined
+        const content = (envelope && envelope.type === 'broadcast' ? envelope.payload : raw) as Partial<ChatEvent> | undefined
+        const message = content && content.type === 'message' ? content.message : undefined
         const conversation = conversationsRef.current.find(({ id }) => id === connectionId)
         if (!message || !conversation) return
         const peerId = conversation.sender_id === userId ? conversation.receiver_id : conversation.sender_id
@@ -251,8 +254,11 @@ export default function Chat({ client, userId, conversations }: {
       if (error) throw error
       appendMessage(data)
       markRead(connectionId, data.id)
-      channelsRef.current.get(connectionId)
+      void channelsRef.current.get(connectionId)
         ?.send({ type: 'broadcast', event: 'message', payload: { type: 'message', message: data } })
+        ?.then((result) => {
+          if (result !== 'ok') console.warn('Съобщението не се разпространи наживо:', result)
+        })
       setDraft('')
     } catch (failure) {
       setError(errorMessage(failure, 'Съобщението не можа да се изпрати. Опитай отново.'))
