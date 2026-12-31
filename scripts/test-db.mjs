@@ -18,7 +18,7 @@ try {
   `)
   for (const file of [
     '../supabase/migrations/20261220090000_hobbybud.sql',
-    '../supabase/migrations/20261231120000_chat.sql',
+    '../supabase/migrations/20261231101330_chat.sql',
     './test-db.sql',
   ]) {
     await db.exec(await readFile(new URL(file, import.meta.url), 'utf8'))
