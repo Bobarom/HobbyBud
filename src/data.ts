@@ -1,6 +1,6 @@
 import type { Client } from './supabase'
 import type { ProfileData } from './ProfileForm'
-import type { Connection, Contacts, Profile, Suggestion } from './database'
+import type { Connection, Contacts, LatestMessage, Message, Profile, Suggestion } from './database'
 
 export type Invitation = Connection & { person: Profile; contacts?: Contacts }
 
@@ -60,4 +60,24 @@ export async function fetchCommunity(client: Client, id: string, signal: AbortSi
     return person ? [{ ...row, person, contacts: contactsById.get(peer) }] : []
   })
   return { suggestions: suggestions.data, invitations }
+}
+
+export async function fetchLatestMessages(client: Client, signal?: AbortSignal): Promise<LatestMessage[]> {
+  const query = client.rpc('latest_messages')
+  if (signal) query.abortSignal(signal)
+  const { data, error } = await query
+  if (error) throw error
+  return data
+}
+
+export async function fetchMessages(client: Client, connectionId: string, afterId?: number, signal?: AbortSignal): Promise<Message[]> {
+  const query = client.from('messages').select('*')
+    .eq('connection_id', connectionId)
+    .order('id', { ascending: true })
+    .limit(200)
+  if (afterId !== undefined) query.gt('id', afterId)
+  if (signal) query.abortSignal(signal)
+  const { data, error } = await query
+  if (error) throw error
+  return data
 }

@@ -1,7 +1,8 @@
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-000000000001'),
   ('00000000-0000-0000-0000-000000000002'),
-  ('00000000-0000-0000-0000-000000000003');
+  ('00000000-0000-0000-0000-000000000003'),
+  ('00000000-0000-0000-0000-000000000004');
 
 set role anon;
 do $$
@@ -38,8 +39,10 @@ select public.save_profile('Крис', '', 'chris@example.com', '', '',
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 do $$
+declare
+  user2 uuid := '00000000-0000-0000-0000-000000000002';
 begin
-  assert (select id from public.discover_people() limit 1) = '00000000-0000-0000-0000-000000000002',
+  assert (select id from public.discover_people() limit 1) = user2,
     'Exact hobby match did not rank first';
   assert exists (
     select 1 from public.discover_people() where display_name = 'Крис'
@@ -49,14 +52,14 @@ begin
   assert (select count(*) from public.profile_contacts) = 1, 'Unrelated contacts were visible';
   begin
     insert into public.connections (sender_id, receiver_id, status)
-    values (auth.uid(), '00000000-0000-0000-0000-000000000002', 'accepted');
+    values (auth.uid(), user2, 'accepted');
     raise exception 'Sender created an accepted invitation';
   exception when insufficient_privilege then null;
   end;
 
   begin
     insert into public.connections (sender_id, receiver_id)
-    values ('00000000-0000-0000-0000-000000000002', auth.uid());
+    values (user2, auth.uid());
     raise exception 'Sender impersonation was allowed';
   exception when insufficient_privilege then null;
   end;
@@ -78,12 +81,14 @@ $$;
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
 do $$
+declare
+  user1 uuid := '00000000-0000-0000-0000-000000000001';
 begin
   assert (select count(*) from public.connections) = 1, 'Nonparticipant can see an invitation';
   assert (select count(*) from public.profile_contacts) = 1, 'Recipient saw pending sender contacts';
   begin
     insert into public.connections (sender_id, receiver_id)
-    values (auth.uid(), '00000000-0000-0000-0000-000000000001');
+    values (auth.uid(), user1);
     raise exception 'Reverse duplicate was allowed';
   exception when unique_violation then null;
   end;
@@ -117,5 +122,89 @@ begin
 
   update public.profile_contacts set phone = '+359880000000' where email = 'bob@example.com';
   assert not found, 'Connected users can change each other’s contacts';
+end
+$$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+select public.save_profile('Дани', '', '', '', '',
+  array[(select id from public.topics where name = 'Китара')], '{}');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+insert into public.connections (sender_id, receiver_id)
+  values (auth.uid(), '00000000-0000-0000-0000-000000000004');
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+do $$
+declare
+  connection_id uuid;
+  user1 uuid := '00000000-0000-0000-0000-000000000001';
+begin
+  update public.connections set status = 'accepted'
+    where receiver_id = auth.uid() and sender_id = user1;
+  assert found, 'Recipient could not accept the invitation';
+  select id into connection_id from public.connections where receiver_id = auth.uid();
+
+  begin
+    insert into public.messages (connection_id, sender_id, body)
+      values (connection_id, user1, 'Здравей!');
+    raise exception 'Recipient forged the sender of a message';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$
+declare
+  connection_id uuid;
+  user4 uuid := '00000000-0000-0000-0000-000000000004';
+begin
+  select id into connection_id
+    from public.connections where receiver_id = user4;
+
+  insert into public.messages (connection_id, sender_id, body)
+    values (connection_id, auth.uid(), 'Здравей! Как върви китарата?');
+  assert found, 'Participant could not send a message';
+
+  begin
+    insert into public.messages (connection_id, sender_id, body)
+      values (connection_id, auth.uid(), '   ');
+    raise exception 'Blank message was stored';
+  exception when check_violation then null;
+  end;
+end
+$$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+do $$
+declare
+  user1 uuid := '00000000-0000-0000-0000-000000000001';
+begin
+  assert (select count(*) from public.messages) = 1, 'Recipient could not read the message';
+  assert exists (
+    select 1 from public.latest_messages()
+    where sender_id = user1
+      and body = 'Здравей! Как върви китарата?'
+  ), 'Recipient did not see the latest message';
+end
+$$;
+
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+do $$
+declare
+  user1 uuid := '00000000-0000-0000-0000-000000000001';
+begin
+  assert (select count(*) from public.messages) = 0, 'Third party read a private message';
+  assert not exists (select 1 from public.latest_messages()),
+    'Third party saw chat previews';
+
+  begin
+    insert into public.messages (connection_id, sender_id, body)
+      select id, auth.uid(), 'Чуей'
+      from public.connections
+      where sender_id = user1 and status = 'declined';
+    raise exception 'Message was stored on a declined connection';
+  exception when insufficient_privilege then null;
+  end;
 end
 $$;

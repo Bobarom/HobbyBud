@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { Compass, LogOut, Mail, UserRound } from 'lucide-react'
+import { Compass, LogOut, Mail, MessageSquare, UserRound } from 'lucide-react'
 import Auth from './Auth'
+import Chat from './Chat'
 import { Discover, Invitations } from './Community'
 import { fetchCommunity, fetchProfile } from './data'
 import type { CommunityData } from './data'
@@ -12,10 +13,11 @@ import { appUrl, errorMessage, recoveryCallback, recoveryLink, supabase } from '
 import type { Client } from './supabase'
 import { Avatar, Brand, Notice } from './ui'
 
-type View = 'discover' | 'invitations' | 'profile'
+type View = 'discover' | 'invitations' | 'chat' | 'profile'
 const navigation = [
   { id: 'discover', label: 'Открий хора', Icon: Compass },
   { id: 'invitations', label: 'Покани', Icon: Mail },
+  { id: 'chat', label: 'Чат', Icon: MessageSquare },
   { id: 'profile', label: 'Моят профил', Icon: UserRound },
 ] as const
 
@@ -255,7 +257,10 @@ function Workspace({ client, userId, passwordChanged }: {
         {notice && <Notice>{notice}</Notice>}
         {!profile && !profileError && <Notice>Зареждане на профила…</Notice>}
         {profile && active === 'profile' && <ProfileForm data={profile} onSave={saveProfile} />}
-        {profile && active !== 'profile' && (
+        {profile && active === 'chat' && (community
+          ? <Chat client={client} userId={userId} conversations={community.invitations.filter((row) => row.status === 'accepted')} />
+          : <Notice>Зареждане…</Notice>)}
+        {profile && active !== 'profile' && active !== 'chat' && (
           <>
             <header className={active === 'discover' ? 'page-heading discovery-heading' : 'page-heading'}>
               <h1>{active === 'discover' ? 'Открий хора' : 'Покани'}</h1>
