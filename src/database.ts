@@ -39,6 +39,22 @@ export type Suggestion = Profile & {
   related_categories: string[]
 }
 
+export type Message = {
+  id: number
+  connection_id: string
+  sender_id: string
+  body: string
+  created_at: string
+}
+
+export type LatestMessage = {
+  connection_id: string
+  message_id: number
+  sender_id: string
+  body: string
+  created_at: string
+}
+
 export type ProfileInput = {
   name: string
   about: string
@@ -68,11 +84,13 @@ export type Database = {
         Pick<Connection, 'sender_id' | 'receiver_id'>,
         Pick<Connection, 'status'>
       >
+      messages: Table<Message, Pick<Message, 'connection_id' | 'sender_id' | 'body'>>
     }
     Views: Record<string, never>
     Functions: {
       save_profile: { Args: ProfileInput; Returns: undefined }
       discover_people: { Args: never; Returns: Suggestion[] }
+      latest_messages: { Args: never; Returns: LatestMessage[] }
     }
     Enums: { interest_kind: InterestKind; connection_status: ConnectionStatus }
     CompositeTypes: Record<string, never>
